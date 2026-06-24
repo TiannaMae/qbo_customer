@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/styles.css">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="site-header">
+    <div class="flex-row">
+      <a href="/" class="brand">
+        <span class="brand-mark"><i class="ti ti-arrows-shuffle" aria-hidden="true"></i></span>
+        <span class="brand-name">{{ app_name }}</span>
+      </a>
+      <span class="brand-env">sandbox</span>
+    </div>
+    <nav>
+      <a href="/" class="{% if request.url.path == '/' %}active{% endif %}">Home</a>
+      <a href="/dashboard" class="{% if '/dashboard' in request.url.path or '/sync' in request.url.path or '/edit' in request.url.path %}active{% endif %}">Clients</a>
+      <a href="http://localhost:8000" target="_blank">Hub</a>
+      <span class="avatar" title="You">JL</span>
+    </nav>
+  </header>
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    Built for accounting teams who deserve better tools.
+  </footer>
+
+  {% block scripts %}{% endblock %}
+
+  <script>
+    // Auto-add an expand/restore button to every modal on the page
+    (function () {
+      function addExpandButton(modal) {
+        if (modal.querySelector('.modal-expand-btn')) return;
+        const hasHeader = !!modal.querySelector('.modal-header');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'modal-expand-btn';
+        btn.title = 'Expand';
+        btn.setAttribute('aria-label', 'Expand modal');
+        btn.innerHTML = '<i class="ti ti-arrows-maximize" aria-hidden="true"></i>';
+        // Position based on whether there's a header with a close button
+        if (hasHeader) {
+          btn.style.right = '54px';
+          btn.style.top = '17px';
+        } else {
+          btn.style.right = '14px';
+          btn.style.top = '14px';
+        }
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          modal.classList.toggle('expanded');
+          const expanded = modal.classList.contains('expanded');
+          btn.innerHTML = expanded
+            ? '<i class="ti ti-arrows-minimize" aria-hidden="true"></i>'
+            : '<i class="ti ti-arrows-maximize" aria-hidden="true"></i>';
+          btn.title = expanded ? 'Restore' : 'Expand';
+        });
+        modal.appendChild(btn);
+      }
+      function init() {
+        document.querySelectorAll('.modal').forEach(addExpandButton);
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>

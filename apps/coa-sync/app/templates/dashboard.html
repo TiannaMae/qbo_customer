@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+  <span class="eyebrow"><i class="ti ti-building-bank" aria-hidden="true"></i> Dashboard</span>
+  <h1>Pick a mode.</h1>
+
+  {% if not active_template %}
+    <div class="alert alert-warn">
+      <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+      No master template uploaded yet — Mode 1 needs one. <a href="/" style="color: inherit; text-decoration: underline;">Upload one</a>
+    </div>
+  {% endif %}
+
+  <div class="card" style="margin-bottom: 16px;">
+    <div style="display: flex; align-items: center; justify-content: space-between;">
+      <div>
+        <span class="eyebrow" style="margin-bottom: 4px;">Selected client</span>
+        <div style="font-size: 20px; font-weight: 500; letter-spacing: -0.02em;">
+          {% for c in connections %}
+            {% if c.realm_id == selected_realm %}{{ c.company_name or 'Unknown' }}{% endif %}
+          {% endfor %}
+        </div>
+        <div class="mono" style="font-size: 11px; color: var(--ink-3); margin-top: 2px;">Realm {{ selected_realm }}</div>
+      </div>
+
+      {% if connections|length > 1 %}
+        <select onchange="window.location.href='/dashboard?realm=' + this.value" style="width: auto;">
+          {% for c in connections %}
+            <option value="{{ c.realm_id }}" {% if c.realm_id == selected_realm %}selected{% endif %}>{{ c.company_name or c.realm_id }}</option>
+          {% endfor %}
+        </select>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <a class="card" href="/sync/{{ selected_realm }}" style="text-decoration: none; color: inherit; display: block; transition: border-color 0.12s;" onmouseover="this.style.borderColor='var(--green)'" onmouseout="this.style.borderColor='var(--line)'">
+      <div class="flex-row" style="margin-bottom: 8px;">
+        <i class="ti ti-template" style="font-size: 18px; color: var(--green);" aria-hidden="true"></i>
+        <span style="font-size: 11px; color: var(--ink-3); font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em;">Mode 1</span>
+      </div>
+      <h3 style="font-size: 16px; margin-bottom: 6px;">Match to template <i class="ti ti-arrow-right" style="font-size: 14px;" aria-hidden="true"></i></h3>
+      <p class="muted" style="font-size: 13px; margin: 0;">Auto-match against your master template. Drag-drop, sub-accounts, and ignore — then push to QBO.</p>
+    </a>
+
+    <a class="card" href="/edit/{{ selected_realm }}" style="text-decoration: none; color: inherit; display: block; transition: border-color 0.12s;" onmouseover="this.style.borderColor='var(--green)'" onmouseout="this.style.borderColor='var(--line)'">
+      <div class="flex-row" style="margin-bottom: 8px;">
+        <i class="ti ti-edit" style="font-size: 18px; color: var(--green);" aria-hidden="true"></i>
+        <span style="font-size: 11px; color: var(--ink-3); font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em;">Mode 2</span>
+      </div>
+      <h3 style="font-size: 16px; margin-bottom: 6px;">Direct edit <i class="ti ti-arrow-right" style="font-size: 14px;" aria-hidden="true"></i></h3>
+      <p class="muted" style="font-size: 13px; margin: 0;">Edit the chart of accounts directly. Inline-edit cells, multi-select for bulk changes, search.</p>
+    </a>
+  </div>
+
+  <div style="margin-top: 24px; display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; background: var(--surface); border: 0.5px solid var(--line); border-radius: 8px;">
+    <div class="flex-row">
+      <i class="ti ti-camera" style="font-size: 16px; color: var(--ink-2);" aria-hidden="true"></i>
+      <div>
+        <div style="font-size: 13px; font-weight: 500;">Snapshots &amp; restore</div>
+        <div class="muted" style="font-size: 12px;">Every sync auto-saves the chart of accounts before writing. Roll back any time.</div>
+      </div>
+    </div>
+    <a href="/snapshots/{{ selected_realm }}" class="btn btn-secondary btn-sm">View snapshots <i class="ti ti-arrow-right" aria-hidden="true"></i></a>
+  </div>
+
+</div>
+{% endblock %}

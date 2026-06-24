@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-wide">
+
+  <div class="page-header">
+    <div>
+      <a href="/dashboard?realm={{ realm_id }}" class="back"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back to dashboard</a>
+      <h1>{{ company_name or 'QuickBooks Company' }}</h1>
+      <div class="sub">Mode 2 — Direct Edit · <span id="changeCount" class="text-mute">0 unsaved changes</span></div>
+    </div>
+    <div class="flex-row">
+      <button id="resetBtn" class="btn btn-secondary"><i class="ti ti-refresh" aria-hidden="true"></i> Reset</button>
+      <button id="dryRunBtn" class="btn btn-primary"><i class="ti ti-eye" aria-hidden="true"></i> Dry run</button>
+    </div>
+  </div>
+
+  <div class="card edit-filter-bar">
+    <div class="search-input edit-filter-search">
+      <i class="ti ti-search" aria-hidden="true"></i>
+      <input type="search" id="search" placeholder="Search by number, name, type, or subtype" />
+    </div>
+    <div class="edit-filter-controls">
+      <label class="edit-filter-field">
+        <span><i class="ti ti-filter" aria-hidden="true"></i> Type</span>
+        <select id="typeFilter">
+          <option value="">All types</option>
+        </select>
+      </label>
+      <label class="edit-filter-field">
+        <span><i class="ti ti-arrows-sort" aria-hidden="true"></i> Sort</span>
+        <select id="sortMode">
+          <option value="hierarchy">Type · hierarchy (default)</option>
+          <option value="number">Type · number</option>
+          <option value="name">Type · name (A→Z)</option>
+          <option value="name_desc">Type · name (Z→A)</option>
+        </select>
+      </label>
+      <button class="btn btn-secondary" id="filterClearBtn" type="button" title="Clear filters">
+        <i class="ti ti-x" aria-hidden="true"></i> Clear
+      </button>
+    </div>
+  </div>
+
+  <!-- Bulk edit toolbar (hidden until 2+ selected) -->
+  <div id="bulkToolbar" class="bulk-toolbar hidden">
+    <span class="count" id="bulkCount">0 selected</span>
+    <div class="flex-spacer"></div>
+
+    <div class="bulk-group">
+      <span class="bulk-label">Type</span>
+      <select id="bulkType">
+        <option value="">— select —</option>
+      </select>
+      <select id="bulkSubtype" disabled>
+        <option value="">— subtype —</option>
+      </select>
+      <button class="btn-bulk" id="bulkApplyType">Apply</button>
+    </div>
+
+    <div class="bulk-group">
+      <span class="bulk-label">Renumber from</span>
+      <input type="text" id="bulkStart" placeholder="6000" style="width: 80px;" />
+      <button class="btn-bulk" id="bulkRenumber">Apply</button>
+    </div>
+
+    <div class="bulk-group">
+      <span class="bulk-label">Parent</span>
+      <button class="btn-bulk" id="bulkSetParent" title="Set a parent for all selected accounts"><i class="ti ti-arrow-down-left" aria-hidden="true"></i> Set parent</button>
+      <button class="btn-bulk" id="bulkRemoveParent" title="Remove all selected accounts from their parents"><i class="ti ti-link-off" aria-hidden="true"></i> Remove parent</button>
+      <button class="btn-bulk" id="bulkRemoveChildren" title="For all selected parent accounts, detach all their children"><i class="ti ti-binary-tree" aria-hidden="true"></i> Detach children</button>
+    </div>
+
+    <button class="btn-bulk-ghost" id="bulkClear">Clear selection</button>
+  </div>
+
+  <div class="edit-table">
+    <div class="row head">
+      <div><input type="checkbox" id="selectAll" style="width:14px;height:14px;cursor:pointer;accent-color:var(--green);" /></div>
+      <div>Number</div>
+      <div>Name</div>
+      <div>Type</div>
+      <div>Subtype</div>
+      <div style="text-align:right;">Balance</div>
+    </div>
+    <div id="editRows"></div>
+  </div>
+
+</div>
+
+<!-- Dry run modal -->
+<div id="dryRunModal" class="modal-backdrop hidden">
+  <div class="modal modal-large fade-in">
+    <div class="modal-header">
+      <div>
+        <div class="eyebrow" style="margin-bottom: 2px;"><i class="ti ti-eye" aria-hidden="true"></i> Dry run</div>
+        <h2 style="margin: 0; font-size: 18px;">Before vs. after</h2>
+      </div>
+      <button class="acct-action" onclick="document.getElementById('dryRunModal').classList.add('hidden')"><i class="ti ti-x" style="font-size: 18px;" aria-hidden="true"></i></button>
+    </div>
+    <div class="modal-body" id="dryRunBody">
+      <div class="empty"><i class="ti ti-loader" aria-hidden="true"></i><p>Computing dry run…</p></div>
+    </div>
+    <div class="modal-footer">
+      <span class="muted" style="font-size: 12px;"><i class="ti ti-shield-check" aria-hidden="true"></i> A snapshot will be stored before any change is written.</span>
+      <div class="flex-row">
+        <button class="btn btn-ghost" onclick="document.getElementById('dryRunModal').classList.add('hidden')">Back to editing</button>
+        <button id="applyBtn" class="btn btn-primary">Apply to QuickBooks <i class="ti ti-arrow-right" aria-hidden="true"></i></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Result modal -->
+<div id="resultModal" class="modal-backdrop hidden">
+  <div class="modal fade-in">
+    <h2 style="margin-top: 0; font-size: 18px;">Changes saved</h2>
+    <div id="resultBody"></div>
+    <div class="flex-row" style="justify-content: flex-end; margin-top: 20px; gap: 8px;">
+      <a href="/" class="btn btn-secondary">Done</a>
+      <button class="btn btn-primary" onclick="window.location.reload()">Re-fetch chart</button>
+    </div>
+  </div>
+</div>
+
+<!-- Parent-picker modal -->
+<div id="parentModal" class="modal-backdrop hidden">
+  <div class="modal fade-in" style="max-width: 480px; padding: 0;">
+    <div style="padding: 20px 24px 16px; border-bottom: 0.5px solid var(--line);">
+      <h2 style="margin: 0; font-size: 16px;">Pick a parent account</h2>
+      <p class="muted" style="font-size: 13px; margin: 4px 0 0;">Make <strong id="parentChildName" style="color:var(--ink);"></strong> a sub-account of:</p>
+    </div>
+    <div id="parentList" style="max-height: 360px; overflow-y: auto;"></div>
+    <div style="padding: 12px 20px; border-top: 0.5px solid var(--line); display: flex; justify-content: flex-end;">
+      <button class="btn btn-ghost" id="parentCancelBtn">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.__EDIT_DATA__ = {
+    realmId: {{ realm_id|tojson }},
+    clientAccounts: {{ client_accounts_json|safe }},
+    validSubtypes: {{ valid_subtypes_json|safe }},
+  };
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/edit.js"></script>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container" style="max-width: 600px; text-align: center; padding-top: 64px;">
+  <span class="eyebrow"><i class="ti ti-alert-circle" aria-hidden="true"></i> Something went sideways</span>
+  <h1>An error occurred.</h1>
+  <p class="lede" style="margin-left: auto; margin-right: auto;">{{ message }}</p>
+  <a href="/" class="btn btn-primary"><i class="ti ti-home" aria-hidden="true"></i> Back home</a>
+</div>
+{% endblock %}

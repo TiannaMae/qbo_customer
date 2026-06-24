@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <a href="/dashboard?realm={{ realm_id }}" class="back"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back to dashboard</a>
+      <h1>{{ company_name or 'QuickBooks Company' }}</h1>
+      <div class="sub">Snapshots — every sync auto-saves the chart of accounts before writing</div>
+    </div>
+    <button id="takeSnapshotBtn" class="btn btn-secondary"><i class="ti ti-camera" aria-hidden="true"></i> Take snapshot now</button>
+  </div>
+
+  {% if snapshots %}
+    <div class="card" style="padding: 0;">
+      {% for s in snapshots %}
+        <div style="display: grid; grid-template-columns: 1fr auto; gap: 16px; padding: 14px 18px; border-bottom: 0.5px solid var(--line); align-items: center;">
+          <div>
+            <div style="font-size: 14px; font-weight: 500;">{{ s.label }}</div>
+            <div class="mono" style="font-size: 11px; color: var(--ink-3); margin-top: 2px;">{{ s.created_at }} &middot; {{ s.account_count }} accounts &middot; {{ s.mode or '—' }}</div>
+          </div>
+          <div class="flex-row">
+            <span class="pill pill-gray mono">{{ s.id[:8] }}</span>
+            <button class="btn btn-secondary btn-sm restore-btn" data-id="{{ s.id }}" data-label="{{ s.label }}"><i class="ti ti-restore" aria-hidden="true"></i> Restore</button>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card">
+      <div class="empty">
+        <i class="ti ti-camera-off" aria-hidden="true"></i>
+        <p>No snapshots yet. They're created automatically before any sync — or take one manually now.</p>
+      </div>
+    </div>
+  {% endif %}
+</div>
+
+<script>
+  document.getElementById('takeSnapshotBtn').addEventListener('click', async () => {
+    const label = prompt('Label for this snapshot?', 'Manual snapshot');
+    if (label === null) return;
+    const btn = document.getElementById('takeSnapshotBtn');
+    btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader-2"></i> Capturing…';
+    try {
+      const resp = await fetch(`/snapshots/{{ realm_id }}/take`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ label }),
+      });
+      const r = await resp.json();
+      alert(`Snapshot saved: ${r.account_count} accounts captured.`);
+      window.location.reload();
+    } catch (e) {
+      alert('Snapshot failed: ' + e.message);
+      btn.disabled = false; btn.innerHTML = '<i class="ti ti-camera" aria-hidden="true"></i> Take snapshot now';
+    }
+  });
+
+  document.querySelectorAll('.restore-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.id;
+      const label = btn.dataset.label;
+      if (!confirm(`Restore "${label}"?\n\nThis will overwrite current account numbers, names, and types in QuickBooks. A pre-restore snapshot is taken first so you can undo.`)) return;
+      btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader-2"></i> Restoring…';
+      try {
+        const resp = await fetch(`/snapshots/{{ realm_id }}/${id}/restore`, { method: 'POST' });
+        const r = await resp.json();
+        alert(`Restored: ${r.restored.length} accounts updated. ${r.errors.length} errors.\n\nA pre-restore snapshot was saved (${r.pre_restore_snapshot_id.slice(0,8)}).`);
+        window.location.reload();
+      } catch (e) {
+        alert('Restore failed: ' + e.message);
+        btn.disabled = false; btn.innerHTML = '<i class="ti ti-restore" aria-hidden="true"></i> Restore';
+      }
+    });
+  });
+</script>
+{% endblock %}

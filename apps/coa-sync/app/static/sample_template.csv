@@ -1,0 +1,38 @@
+Number,Name,Type,SubType
+1000,Operating Bank,Bank,Checking
+1100,Savings,Bank,Savings
+1200,Accounts Receivable,Accounts Receivable,AccountsReceivable
+1400,Inventory Asset,Other Current Asset,Inventory
+1500,Prepaid Expenses,Other Current Asset,PrepaidExpenses
+1600,Undeposited Funds,Other Current Asset,UndepositedFunds
+1700,Office Equipment,Fixed Asset,FurnitureAndFixtures
+1750,Accumulated Depreciation,Fixed Asset,AccumulatedDepreciation
+2000,Accounts Payable,Accounts Payable,AccountsPayable
+2100,Credit Card,Credit Card,CreditCard
+2200,Sales Tax Payable,Other Current Liability,SalesTaxPayable
+2400,Loan Payable,Long Term Liability,NotesPayable
+3000,Owner's Equity,Equity,OwnersEquity
+3100,Owner Draw,Equity,OwnersEquity
+3200,Retained Earnings,Equity,RetainedEarnings
+4000,Sales Revenue,Income,SalesOfProductIncome
+4100,Service Revenue,Income,ServiceFeeIncome
+4200,Other Income,Income,OtherPrimaryIncome
+5000,Cost of Goods Sold,Cost of Goods Sold,SuppliesMaterialsCogs
+6000,Advertising,Expense,AdvertisingPromotional
+6100,Bank Charges,Expense,BankCharges
+6150,Bookkeeping,Expense,Bookkeeper
+6200,Dues and Subscriptions,Expense,DuesSubscriptions
+6300,Insurance,Expense,Insurance
+6400,Legal and Professional,Expense,LegalProfessionalFees
+6500,Meals,Expense,Meals
+6550,Office Supplies,Expense,OfficeGeneralAdministrativeExpenses
+6600,Payroll Expenses,Expense,PayrollExpenses
+6700,Rent,Expense,RentOrLeaseOfBuildings
+6800,Repairs and Maintenance,Expense,RepairMaintenance
+6900,Software,Expense,SuppliesMaterials
+7000,Telephone,Expense,Utilities
+7100,Travel,Expense,Travel
+7200,Utilities,Expense,Utilities
+7300,Wages,Expense,PayrollExpenses
+8000,Interest Expense,Other Expense,Depreciation
+9000,Income Tax Expense,Other Expense,TaxesPaid

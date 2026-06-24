@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-wide">
+
+  <div class="page-header">
+    <div>
+      <a href="/dashboard?realm={{ realm_id }}" class="back"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back to dashboard</a>
+      <h1>{{ company_name or 'QuickBooks Company' }}</h1>
+      <div class="sub">Matching against <strong style="color: var(--ink);">{{ template.name }}</strong> &middot; <span class="text-mute">Mode 1 — Template Match</span></div>
+    </div>
+    <div class="flex-row">
+      <button id="resetBtn" class="btn btn-secondary"><i class="ti ti-refresh" aria-hidden="true"></i> Reset</button>
+      <button id="dryRunBtn" class="btn btn-primary"><i class="ti ti-eye" aria-hidden="true"></i> Dry run</button>
+    </div>
+  </div>
+
+  <div id="reviewQueue" class="review-queue hidden">
+    <div class="review-queue-header">
+      <div>
+        <div class="review-queue-title">
+          <i class="ti ti-circle-dashed-check" aria-hidden="true"></i>
+          Review pending matches
+          <span class="review-queue-count" id="reviewQueueCount">0</span>
+        </div>
+        <div class="review-queue-sub">Side-by-side comparison. Approve to lock in the match, reject to unmatch. Resolved items move into the chart below.</div>
+      </div>
+      <div class="flex-row" style="gap: 8px;">
+        <button class="btn btn-secondary" id="rejectAllBtn">
+          <i class="ti ti-x" aria-hidden="true"></i> Reject all
+        </button>
+        <button class="btn btn-primary" id="approveAllBtn">
+          <i class="ti ti-checks" aria-hidden="true"></i> Approve all
+        </button>
+      </div>
+    </div>
+    <div id="reviewQueueBody" class="review-queue-body"></div>
+  </div>
+
+  <div class="grid-4" style="margin-bottom: 16px;">
+    <div class="stat-card clickable" data-filter="matched">
+      <div class="label">Matched <span class="filter-hint">click to filter</span></div>
+      <div class="value green" id="statMatched">0<span class="small" id="statTotal"></span></div>
+    </div>
+    <div class="stat-card clickable" data-filter="unmatched">
+      <div class="label">Unmatched <span class="filter-hint">click to filter</span></div>
+      <div class="value amber" id="statUnmatched">0</div>
+    </div>
+    <div class="stat-card clickable" data-filter="updates">
+      <div class="label">Updates <span class="filter-hint">click to filter</span></div>
+      <div class="value" id="statUpdate">0</div>
+    </div>
+    <div class="stat-card clickable" data-filter="creates">
+      <div class="label">New accounts <span class="filter-hint">click to filter</span></div>
+      <div class="value green" id="statCreate">0</div>
+    </div>
+  </div>
+
+  <div class="sync-shell">
+
+    <div class="pane">
+      <div class="pane-header">
+        <div class="pane-header-title"><i class="ti ti-template" aria-hidden="true"></i> Master template</div>
+        <span class="mono" style="font-size: 11px; color: var(--ink-3);">{{ template.accounts|length }} accts</span>
+      </div>
+      <div class="pane-search pane-filter-bar">
+        <div class="search-input">
+          <i class="ti ti-search" aria-hidden="true"></i>
+          <input type="search" id="masterSearch" placeholder="Search master · name, number, type" />
+        </div>
+        <div class="pane-filter-controls">
+          <select id="masterTypeFilter" class="pane-filter-select" title="Filter by type">
+            <option value="">All types</option>
+          </select>
+          <select id="masterSortMode" class="pane-filter-select" title="Sort">
+            <option value="hierarchy">Hierarchy</option>
+            <option value="number">Number</option>
+            <option value="name">Name A→Z</option>
+            <option value="name_desc">Name Z→A</option>
+          </select>
+        </div>
+      </div>
+      <div class="pane-body" id="masterPane"></div>
+    </div>
+
+    <div class="pane">
+      <div class="pane-header">
+        <div class="pane-header-title"><i class="ti ti-building-bank" aria-hidden="true"></i> {{ company_name or 'Client' }} chart</div>
+        <span class="mono" style="font-size: 11px; color: var(--ink-3);">{{ client_accounts|length }} accts</span>
+      </div>
+      <div class="pane-search pane-filter-bar">
+        <div class="search-input">
+          <i class="ti ti-search" aria-hidden="true"></i>
+          <input type="search" id="clientSearch" placeholder="Search client · name, number, type" />
+        </div>
+        <div class="pane-filter-controls">
+          <select id="clientTypeFilter" class="pane-filter-select" title="Filter by type">
+            <option value="">All types</option>
+          </select>
+          <select id="clientSortMode" class="pane-filter-select" title="Sort">
+            <option value="hierarchy">Hierarchy</option>
+            <option value="number">Number</option>
+            <option value="name">Name A→Z</option>
+            <option value="name_desc">Name Z→A</option>
+          </select>
+        </div>
+      </div>
+      <div class="pane-body" id="clientPane"></div>
+    </div>
+
+  </div>
+
+  <p class="muted" style="font-size: 12px; margin-top: 12px;">
+    <i class="ti ti-info-circle" aria-hidden="true"></i>
+    Drag a client account onto a master row to match. Hold <kbd style="font-family: var(--font-mono); font-size: 11px; padding: 1px 5px; background: var(--bg); border: 0.5px solid var(--line-2); border-radius: 3px;">Shift</kbd> while dragging to assign as a sub-account. Right-click a client account to ignore it, or right-click a master account to exclude it from being created.
+  </p>
+</div>
+
+<!-- Dry run modal -->
+<div id="dryRunModal" class="modal-backdrop hidden">
+  <div class="modal modal-large fade-in">
+    <div class="modal-header">
+      <div>
+        <div class="eyebrow" style="margin-bottom: 2px;"><i class="ti ti-eye" aria-hidden="true"></i> Dry run</div>
+        <h2 style="margin: 0; font-size: 18px;">Before vs. after</h2>
+      </div>
+      <button class="acct-action" onclick="document.getElementById('dryRunModal').classList.add('hidden')"><i class="ti ti-x" style="font-size: 18px;" aria-hidden="true"></i></button>
+    </div>
+    <div class="modal-body" id="dryRunBody">
+      <div class="empty"><i class="ti ti-loader" aria-hidden="true"></i><p>Computing dry run…</p></div>
+    </div>
+    <div class="modal-footer">
+      <span class="muted" style="font-size: 12px;"><i class="ti ti-shield-check" aria-hidden="true"></i> A snapshot will be stored before any change is written.</span>
+      <div class="flex-row">
+        <button class="btn btn-ghost" onclick="document.getElementById('dryRunModal').classList.add('hidden')">Back to mapping</button>
+        <button id="applyBtn" class="btn btn-primary">Apply to QuickBooks <i class="ti ti-arrow-right" aria-hidden="true"></i></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Sub-account prompt modal -->
+<div id="subModal" class="modal-backdrop hidden">
+  <div class="modal fade-in" style="max-width: 420px;">
+    <h2 style="font-size: 16px; margin: 0 0 8px;">Sub-account number</h2>
+    <p class="muted" style="font-size: 13px; margin: 0 0 16px;">Drop <strong id="subClientName" style="color: var(--ink);"></strong> as a sub-account under <strong id="subParentName" style="color: var(--ink);"></strong>.</p>
+    <label>Account number for the sub-account</label>
+    <input type="text" id="subNumber" placeholder="e.g. 1015" autocomplete="off" />
+    <div class="flex-row" style="justify-content: flex-end; margin-top: 16px; gap: 8px;">
+      <button class="btn btn-ghost" id="subCancelBtn">Cancel</button>
+      <button class="btn btn-primary" id="subConfirmBtn">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- Result modal -->
+<div id="resultModal" class="modal-backdrop hidden">
+  <div class="modal fade-in">
+    <h2 style="margin-top: 0; font-size: 18px;">Sync complete</h2>
+    <div id="resultBody"></div>
+    <div class="flex-row" style="justify-content: flex-end; margin-top: 20px; gap: 8px;">
+      <a href="/" class="btn btn-secondary">Done</a>
+      <button class="btn btn-primary" onclick="window.location.reload()">Re-fetch chart</button>
+    </div>
+  </div>
+</div>
+
+<!-- Compare modal — side-by-side master vs client details -->
+<div id="compareModal" class="modal-backdrop hidden">
+  <div class="modal modal-large fade-in" style="max-width: 880px;">
+    <div class="modal-header">
+      <div>
+        <div class="eyebrow" style="margin-bottom: 2px;"><i class="ti ti-columns" aria-hidden="true"></i> Compare</div>
+        <h2 style="margin: 0; font-size: 18px;">Account details</h2>
+      </div>
+      <button class="acct-action" id="compareCloseBtn"><i class="ti ti-x" style="font-size: 18px;" aria-hidden="true"></i></button>
+    </div>
+    <div class="modal-body" id="compareBody"></div>
+    <div class="modal-footer">
+      <span class="muted" style="font-size: 12px;"><i class="ti ti-info-circle" aria-hidden="true"></i> Use these actions to change the match.</span>
+      <div class="flex-row" id="compareActions"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.__INITIAL_DATA__ = {
+    realmId: {{ realm_id|tojson }},
+    clientAccounts: {{ client_accounts_json|safe }},
+    masterAccounts: {{ master_accounts_json|safe }},
+    matches: {{ matches_json|safe }},
+    validSubtypes: {{ valid_subtypes_json|safe }},
+  };
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/sync.js"></script>
+{% endblock %}

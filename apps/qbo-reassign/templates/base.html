@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/styles.css">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="site-header">
+    <div class="flex-row">
+      <a href="/" class="brand">
+        <span class="brand-mark"><i class="ti ti-arrows-exchange" aria-hidden="true"></i></span>
+        <span class="brand-name">{{ app_name }}</span>
+      </a>
+      <span class="brand-env">sandbox</span>
+    </div>
+    <nav>
+      <a href="/" {% if request.url.path == '/' %}class="active"{% endif %}>Transactions</a>
+      <a href="/customers" {% if '/customers' in request.url.path %}class="active"{% endif %}>Customers</a>
+      <a href="{{ hub_url }}" target="_blank">Hub</a>
+    </nav>
+  </header>
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

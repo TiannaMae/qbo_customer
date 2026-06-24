@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+
+{% block head %}
+<style>
+  .toolbar { display: flex; align-items: center; gap: 12px; padding: 16px 28px; background: var(--surface); border-bottom: 0.5px solid var(--line); flex-wrap: wrap; }
+  .toolbar label { font-size: 12px; color: var(--ink-3); font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; }
+  .toolbar select, .toolbar input[type="date"], .toolbar input[type="text"] {
+    padding: 6px 10px; font-size: 13px; border: 1px solid var(--line-2); border-radius: var(--radius);
+    background: var(--surface); font-family: var(--font-sans);
+  }
+  .toolbar .check-group { display: flex; align-items: center; gap: 6px; }
+  .toolbar .check-group input { margin: 0; }
+  .toolbar .check-group label { text-transform: none; color: var(--ink-2); font-family: var(--font-sans); }
+
+  .txn-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .txn-table th {
+    text-align: left; font-size: 11px; font-weight: 500; color: var(--ink-3);
+    text-transform: uppercase; letter-spacing: 0.04em; padding: 10px 12px;
+    border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface);
+  }
+  .txn-table td { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .txn-table tr:hover td { background: var(--surface-2); }
+  .txn-table tr.selected td { background: var(--green-bg); }
+  .txn-table .amount { text-align: right; font-family: var(--font-mono); font-size: 12px; }
+  .txn-table .type-badge {
+    display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 11px;
+    font-family: var(--font-mono); background: var(--surface-2); color: var(--ink-2);
+  }
+  .txn-table .unassigned { color: var(--amber); font-style: italic; }
+
+  .table-wrap { background: var(--surface); border-radius: var(--radius-md); border: 1px solid var(--line); margin: 20px 28px; overflow: auto; max-height: calc(100vh - 280px); }
+
+  .reassign-bar {
+    display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+    padding: 14px 28px; background: var(--ink); color: #fff;
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+    align-items: center; gap: 14px;
+  }
+  .reassign-bar.visible { display: flex; }
+  .reassign-bar .count { font-weight: 600; font-size: 14px; }
+  .reassign-bar select { padding: 6px 10px; border-radius: var(--radius); border: none; font-size: 13px; min-width: 200px; }
+  .reassign-bar .btn { padding: 7px 16px; border-radius: var(--radius); border: none; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .reassign-bar .btn-preview { background: var(--green); color: #fff; }
+  .reassign-bar .btn-preview:hover { background: var(--green-soft); }
+  .reassign-bar .btn-clear { background: transparent; color: var(--ink-4); border: 1px solid var(--ink-3); }
+
+  /* Modal */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,0.4); align-items: center; justify-content: center;
+  }
+  .modal-overlay.visible { display: flex; }
+  .modal-box {
+    background: var(--surface); border-radius: var(--radius-lg); max-width: 700px; width: 90%;
+    max-height: 80vh; overflow: auto; box-shadow: var(--shadow-md); padding: 28px;
+  }
+  .modal-box h2 { font-size: 16px; margin: 0 0 16px; }
+  .change-list { margin: 0; padding: 0; list-style: none; }
+  .change-list li { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; display: flex; justify-content: space-between; }
+  .change-list .txn-label { font-weight: 500; }
+  .change-list .change-detail { color: var(--ink-2); font-family: var(--font-mono); font-size: 12px; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 20px; justify-content: flex-end; }
+  .btn-apply { padding: 8px 20px; background: var(--green); color: #fff; border: none; border-radius: var(--radius); font-size: 13px; font-weight: 500; cursor: pointer; }
+  .btn-apply:hover { background: var(--green-soft); }
+  .btn-cancel { padding: 8px 20px; background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line-2); border-radius: var(--radius); font-size: 13px; cursor: pointer; }
+
+  /* Toast */
+  .toast {
+    display: none; position: fixed; top: 20px; right: 20px; z-index: 200;
+    padding: 14px 20px; border-radius: var(--radius-md); font-size: 13px; font-weight: 500;
+    box-shadow: var(--shadow-md); animation: slideIn 0.3s ease;
+  }
+  .toast.visible { display: block; }
+  .toast.success { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-line); }
+  .toast.error { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-line); }
+  @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  .loading { text-align: center; padding: 40px; color: var(--ink-3); }
+  .empty { text-align: center; padding: 40px; color: var(--ink-3); }
+  .stat-row { display: flex; gap: 8px; padding: 0 28px; margin-top: 12px; }
+  .stat { font-size: 12px; color: var(--ink-3); font-family: var(--font-mono); }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Toolbar -->
+<div class="toolbar">
+  <div>
+    <label>Company</label><br>
+    <select id="realm-select"><option value="">Loading...</option></select>
+  </div>
+  <div>
+    <label>Types</label><br>
+    <div class="check-group">
+      <input type="checkbox" id="type-bill" value="bill" checked><label for="type-bill">Bill</label>
+      <input type="checkbox" id="type-purchase" value="purchase" checked><label for="type-purchase">Purchase</label>
+      <input type="checkbox" id="type-journalentry" value="journalentry" checked><label for="type-journalentry">JE</label>
+      <input type="checkbox" id="type-invoice" value="invoice"><label for="type-invoice">Invoice</label>
+      <input type="checkbox" id="type-salesreceipt" value="salesreceipt"><label for="type-salesreceipt">Sales</label>
+      <input type="checkbox" id="type-creditmemo" value="creditmemo"><label for="type-creditmemo">Credit</label>
+    </div>
+  </div>
+  <div>
+    <label>From</label><br>
+    <input type="date" id="filter-from">
+  </div>
+  <div>
+    <label>To</label><br>
+    <input type="date" id="filter-to">
+  </div>
+  <div style="padding-top:18px">
+    <div class="check-group">
+      <input type="checkbox" id="filter-unassigned"><label for="filter-unassigned">Unassigned only</label>
+    </div>
+  </div>
+  <div style="padding-top:18px">
+    <button class="btn btn-primary" id="btn-pull" style="padding:6px 14px;font-size:13px;">Pull</button>
+  </div>
+</div>
+
+<div class="stat-row" id="stat-row" style="display:none">
+  <span class="stat" id="stat-text"></span>
+</div>
+
+<!-- Transaction table -->
+<div class="table-wrap" id="table-wrap">
+  <div class="empty">Select a company and click <strong>Pull</strong> to load transactions.</div>
+</div>
+
+<!-- Reassign bar -->
+<div class="reassign-bar" id="reassign-bar">
+  <span class="count" id="selected-count">0 selected</span>
+  <span style="color:var(--ink-3)">→</span>
+  <select id="customer-select"><option value="">Choose customer/project...</option></select>
+  <button class="btn btn-preview" id="btn-preview">Preview</button>
+  <button class="btn btn-clear" id="btn-clear">Clear</button>
+</div>
+
+<!-- Preview modal -->
+<div class="modal-overlay" id="preview-modal">
+  <div class="modal-box">
+    <h2 id="modal-title">Preview reassignment</h2>
+    <div id="modal-body"></div>
+    <div class="modal-actions">
+      <button class="btn-cancel" id="btn-modal-cancel">Cancel</button>
+      <button class="btn-apply" id="btn-modal-apply">Apply changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/app.js"></script>
+{% endblock %}

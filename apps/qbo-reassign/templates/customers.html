@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+
+{% block head %}
+<style>
+  .toolbar { display: flex; align-items: center; gap: 12px; padding: 16px 28px; background: var(--surface); border-bottom: 0.5px solid var(--line); }
+  .toolbar label { font-size: 12px; color: var(--ink-3); font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; }
+  .toolbar select { padding: 6px 10px; font-size: 13px; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--surface); font-family: var(--font-sans); }
+  .toolbar input[type="text"] { padding: 6px 10px; font-size: 13px; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--surface); font-family: var(--font-sans); width: 220px; }
+
+  .table-wrap { background: var(--surface); border-radius: var(--radius-md); border: 1px solid var(--line); margin: 20px 28px; overflow: auto; max-height: calc(100vh - 200px); }
+  .cust-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .cust-table th {
+    text-align: left; font-size: 11px; font-weight: 500; color: var(--ink-3);
+    text-transform: uppercase; letter-spacing: 0.04em; padding: 10px 16px;
+    border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface);
+  }
+  .cust-table td { padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  .cust-table tr:hover td { background: var(--surface-2); cursor: pointer; }
+  .cust-table tr.expanded td { background: var(--green-bg); }
+  .cust-table .id-col { font-family: var(--font-mono); font-size: 12px; color: var(--ink-3); }
+  .cust-table .sub { padding-left: 36px; }
+  .cust-table .sub::before { content: '└─ '; color: var(--ink-4); }
+  .cust-table .badge {
+    display: inline-block; padding: 1px 7px; border-radius: 3px; font-size: 11px;
+    font-family: var(--font-mono);
+  }
+  .badge-project { background: var(--green-bg); color: var(--green); }
+  .badge-inactive { background: var(--surface-2); color: var(--ink-3); }
+
+  .stat-row { display: flex; gap: 8px; padding: 0 28px; margin-top: 12px; }
+  .stat { font-size: 12px; color: var(--ink-3); font-family: var(--font-mono); }
+  .loading { text-align: center; padding: 40px; color: var(--ink-3); }
+  .empty { text-align: center; padding: 40px; color: var(--ink-3); }
+
+  /* Transaction detail row */
+  .txn-detail-row td { padding: 0 !important; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+  .txn-detail { padding: 12px 16px 12px 40px; }
+  .txn-detail .detail-header { font-size: 12px; font-weight: 500; color: var(--ink-2); margin-bottom: 8px; }
+  .txn-detail table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .txn-detail th {
+    text-align: left; font-size: 10px; font-weight: 500; color: var(--ink-3);
+    text-transform: uppercase; letter-spacing: 0.04em; padding: 6px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .txn-detail td { padding: 6px 10px; border-bottom: 1px solid var(--line); }
+  .txn-detail .amount { text-align: right; font-family: var(--font-mono); }
+  .txn-detail .type-badge {
+    display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 10px;
+    font-family: var(--font-mono); background: var(--surface); color: var(--ink-2);
+  }
+  .txn-detail .loading-inline { padding: 16px; color: var(--ink-3); font-size: 12px; }
+  .txn-detail .empty-inline { padding: 16px; color: var(--ink-3); font-size: 12px; font-style: italic; }
+  .txn-detail .total-row { font-weight: 500; border-top: 2px solid var(--line-2); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+  <div>
+    <label>Company</label><br>
+    <select id="realm-select"><option value="">Loading...</option></select>
+  </div>
+  <div>
+    <label>Search</label><br>
+    <input type="text" id="search" placeholder="Filter by name...">
+  </div>
+  <div style="padding-top: 18px;">
+    <button class="btn btn-primary" id="btn-load" style="padding:6px 14px;font-size:13px;">Load</button>
+  </div>
+</div>
+
+<div class="stat-row" id="stat-row" style="display:none">
+  <span class="stat" id="stat-text"></span>
+</div>
+
+<div class="table-wrap" id="table-wrap">
+  <div class="empty">Select a company and click <strong>Load</strong> to see customers and projects.</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allCustomers = [];
+let expandedId = null;
+let txnCache = {};  // cache per customer id
+
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadRealms();
+  document.getElementById('btn-load').addEventListener('click', load);
+  document.getElementById('search').addEventListener('input', renderTable);
+});
+
+async function loadRealms() {
+  const resp = await fetch('/api/realms');
+  const realms = await resp.json();
+  const sel = document.getElementById('realm-select');
+  sel.innerHTML = '';
+  if (!realms.length) { sel.innerHTML = '<option value="">No companies</option>'; return; }
+  for (const r of realms) {
+    const opt = document.createElement('option');
+    opt.value = r.realm_id;
+    opt.textContent = r.company_name || r.realm_id;
+    sel.appendChild(opt);
+  }
+}
+
+async function load() {
+  const realmId = document.getElementById('realm-select').value;
+  if (!realmId) return;
+  document.getElementById('table-wrap').innerHTML = '<div class="loading">Loading...</div>';
+  const resp = await fetch(`/api/customers/${realmId}`);
+  allCustomers = await resp.json();
+  renderTable();
+}
+
+function renderTable() {
+  const query = document.getElementById('search').value.toLowerCase();
+  const wrap = document.getElementById('table-wrap');
+
+  // Build hierarchy: top-level + children
+  const top = allCustomers.filter(c => !c.parent_id);
+  const childMap = {};
+  allCustomers.filter(c => c.parent_id).forEach(c => {
+    (childMap[c.parent_id] = childMap[c.parent_id] || []).push(c);
+  });
+
+  // Flatten into display order
+  let flat = [];
+  for (const c of top.sort((a, b) => a.name.localeCompare(b.name))) {
+    flat.push({ ...c, is_child: false });
+    const kids = (childMap[c.id] || []).sort((a, b) => a.name.localeCompare(b.name));
+    for (const k of kids) flat.push({ ...k, is_child: true });
+  }
+
+  // Filter
+  if (query) {
+    const matchIds = new Set();
+    for (const c of allCustomers) {
+      if (c.name.toLowerCase().includes(query) || c.fully_qualified_name.toLowerCase().includes(query)) {
+        matchIds.add(c.id);
+        if (c.parent_id) matchIds.add(c.parent_id); // show parent too
+      }
+    }
+    flat = flat.filter(c => matchIds.has(c.id));
+  }
+
+  const total = allCustomers.length;
+  const projects = allCustomers.filter(c => c.is_project).length;
+  const topLevel = allCustomers.filter(c => !c.parent_id).length;
+  document.getElementById('stat-text').textContent = `${total} total · ${topLevel} customers · ${projects} projects · showing ${flat.length}`;
+  document.getElementById('stat-row').style.display = 'flex';
+
+  if (!flat.length) {
+    wrap.innerHTML = '<div class="empty">No customers found.</div>';
+    return;
+  }
+
+  let html = `<table class="cust-table">
+    <thead><tr><th>ID</th><th>Name</th><th>Tags</th><th style="width:30px"></th></tr></thead><tbody>`;
+
+  for (const c of flat) {
+    const nameClass = c.is_child ? 'sub' : '';
+    const isExpanded = expandedId === c.id;
+    const rowClass = isExpanded ? ' class="expanded"' : '';
+    let badges = '';
+    if (c.is_project) badges += '<span class="badge badge-project">project</span> ';
+    if (!c.active) badges += '<span class="badge badge-inactive">inactive</span> ';
+
+    const arrow = isExpanded ? '▾' : '▸';
+    html += `<tr${rowClass} data-cid="${c.id}">
+      <td class="id-col">${c.id}</td>
+      <td class="${nameClass}">${c.name}</td>
+      <td>${badges}</td>
+      <td style="color:var(--ink-3);font-size:11px">${arrow}</td>
+    </tr>`;
+
+    if (isExpanded) {
+      html += `<tr class="txn-detail-row"><td colspan="4"><div class="txn-detail" id="txn-detail-${c.id}">
+        <div class="loading-inline">Loading transactions...</div>
+      </div></td></tr>`;
+    }
+  }
+
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+
+  // Attach click handlers
+  wrap.querySelectorAll('tr[data-cid]').forEach(tr => {
+    tr.addEventListener('click', () => toggleCustomer(tr.dataset.cid));
+  });
+
+  // If expanded, load transactions
+  if (expandedId) loadTransactions(expandedId);
+}
+
+async function toggleCustomer(cid) {
+  if (expandedId === cid) {
+    expandedId = null;
+  } else {
+    expandedId = cid;
+  }
+  renderTable();
+}
+
+async function loadTransactions(cid) {
+  const realmId = document.getElementById('realm-select').value;
+  const el = document.getElementById(`txn-detail-${cid}`);
+  if (!el) return;
+
+  // Use cache if available
+  if (txnCache[cid]) {
+    renderTransactions(el, cid, txnCache[cid]);
+    return;
+  }
+
+  const types = 'bill,purchase,journalentry,invoice,salesreceipt,creditmemo';
+  const resp = await fetch(`/api/pull/${realmId}?types=${types}`);
+  const allTxns = await resp.json();
+
+  // Cache all customer txns from this pull
+  const byCust = {};
+  for (const t of allTxns) {
+    const custId = t.current_customer_id;
+    if (custId) {
+      (byCust[custId] = byCust[custId] || []).push(t);
+    }
+  }
+  Object.assign(txnCache, byCust);
+
+  renderTransactions(el, cid, txnCache[cid] || []);
+}
+
+function renderTransactions(el, cid, txns) {
+  const cust = allCustomers.find(c => c.id === cid);
+  const name = cust ? cust.name : cid;
+
+  if (!txns.length) {
+    el.innerHTML = `<div class="detail-header">Transactions for ${name}</div>
+      <div class="empty-inline">No COGS/Income transactions assigned to this customer.</div>`;
+    return;
+  }
+
+  const total = txns.reduce((s, t) => s + (t.amount || 0), 0);
+
+  let html = `<div class="detail-header">Transactions for ${name} (${txns.length})</div>
+    <table>
+      <thead><tr><th>Type</th><th>Date</th><th>Doc #</th><th class="amount">Amount</th><th>Account</th></tr></thead>
+      <tbody>`;
+
+  for (const t of txns.sort((a, b) => a.date.localeCompare(b.date))) {
+    html += `<tr>
+      <td><span class="type-badge">${t.entity_type}</span></td>
+      <td>${t.date}</td>
+      <td>${t.doc_number || '—'}</td>
+      <td class="amount">${fmt(t.amount)}</td>
+      <td>${t.account_name}</td>
+    </tr>`;
+  }
+
+  html += `<tr class="total-row">
+    <td colspan="3" style="text-align:right">Total</td>
+    <td class="amount">${fmt(total)}</td>
+    <td></td>
+  </tr>`;
+
+  html += '</tbody></table>';
+  el.innerHTML = html;
+}
+
+function fmt(n) {
+  return new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+}
+</script>
+{% endblock %}
